@@ -9,6 +9,7 @@ import '../providers/journey_provider.dart';
 import '../providers/record_provider.dart';
 import '../journey/journey.dart';
 import '../journey/journey_detail_page.dart';
+import '../widgets/error.dart';
 
 class TravelScreen extends StatefulWidget {
   const TravelScreen({super.key});
@@ -47,10 +48,12 @@ class _TravelScreenState extends State<TravelScreen> {
     if (expired.isNotEmpty) {
       int transferred = 0;
       for (final journey in expired) {
-        final exists = recordProvider.records.any((r) =>
-            r.trainCode == journey.trainCode &&
-            r.travelDate == journey.travelDate &&
-            r.departureTime == journey.departureTime);
+        final exists = recordProvider.records.any(
+          (r) =>
+              r.trainCode == journey.trainCode &&
+              r.travelDate == journey.travelDate &&
+              r.departureTime == journey.departureTime,
+        );
         if (!exists) {
           recordProvider.addRecord(TrainRecord.fromJourney(journey));
           transferred++;
@@ -72,7 +75,9 @@ class _TravelScreenState extends State<TravelScreen> {
     // 清理监听器
     try {
       context.read<JourneyProvider>().removeListener(_onJourneyProviderUpdate);
-    } catch (_) {}
+    } catch (e) {
+      logError(from: 'travel_screen/dispose', error: e.toString());
+    }
     super.dispose();
   }
 
