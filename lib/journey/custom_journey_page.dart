@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../models/journey_model.dart';
 import '../providers/journey_provider.dart';
+import '../config/functions.dart';
 import '../config/station_selector.dart';
 import '../widgets/error.dart';
 
@@ -141,9 +142,7 @@ class _CustomJourneyPageState extends State<CustomJourneyPage> {
 
   void _showSnack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
-    );
+    showSnack(context, msg);
   }
 
   String _dateText(DateTime d) =>

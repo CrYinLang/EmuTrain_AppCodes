@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_settings.dart';
+import '../config/functions.dart';
 import '../widgets/icon_widgets.dart';
 
 class GalleryPage extends StatefulWidget {
@@ -587,12 +588,7 @@ class _GalleryPageState extends State<GalleryPage> {
       // 如果无法打开链接，显示提示
       final localContext = context;
       if (localContext.mounted) {
-        ScaffoldMessenger.of(localContext).showSnackBar(
-          const SnackBar(
-            content: Text('无法打开链接'),
-            duration: Duration(seconds: 2),
-          ),
-        );
+        showSnack(localContext, '无法打开链接');
       }
     }
   }

@@ -152,11 +152,10 @@ class _RouteHubPageState extends State<RouteHubPage> {
     ).convert(sel.map((r) => r.toJson()).toList());
     await Clipboard.setData(ClipboardData(text: jsonStr));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('已复制 ${sel.length} 条线路的 JSON 到剪贴板'),
-        duration: const Duration(seconds: 1),
-      ),
+    showSnack(
+      context,
+      '已复制 ${sel.length} 条线路的 JSON 到剪贴板',
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -198,9 +197,7 @@ class _RouteHubPageState extends State<RouteHubPage> {
     } catch (e) {
       logError(from: 'route_hub_page/_importFromJson', error: e.toString());
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('JSON 解析失败：$e')));
+      showSnack(context, 'JSON 解析失败：$e');
       return;
     }
 
@@ -252,9 +249,7 @@ class _RouteHubPageState extends State<RouteHubPage> {
     }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('导入完成：新增 $added，覆盖 $updated，跳过 $skipped')),
-    );
+    showSnack(context, '导入完成：新增 $added，覆盖 $updated，跳过 $skipped');
     _reload();
   }
 
@@ -292,25 +287,14 @@ class _RouteHubPageState extends State<RouteHubPage> {
   // ── 删除 ────────────────────────────────────────────────────
 
   Future<void> _deleteRoute(RouteModel r) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('删除线路「${r.name}」？此操作不可撤销。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirm = await showConfirmDialog(
+      context,
+      title: '确认删除',
+      content: '删除线路「${r.name}」？此操作不可撤销。',
+      confirmText: '删除',
+      destructive: true,
     );
-    if (confirm == true) {
+    if (confirm) {
       await RouteStorage.delete(r.id);
       _selected.remove(r.id);
       _reload();
@@ -318,25 +302,14 @@ class _RouteHubPageState extends State<RouteHubPage> {
   }
 
   Future<void> _deleteBatch() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('批量删除'),
-        content: Text('确定删除已选中的 ${_selected.length} 条线路吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirm = await showConfirmDialog(
+      context,
+      title: '批量删除',
+      content: '确定删除已选中的 ${_selected.length} 条线路吗？',
+      confirmText: '删除',
+      destructive: true,
     );
-    if (confirm == true) {
+    if (confirm) {
       for (final id in _selected) {
         await RouteStorage.delete(id);
       }

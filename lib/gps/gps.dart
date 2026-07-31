@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../config/functions.dart';
 import '../services/speed_service.dart';
 import '../widgets/error.dart';
 
@@ -974,25 +975,14 @@ class _TrackHistoryPageState extends State<TrackHistoryPage> {
   }
 
   Future<void> _delete(String id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('删除记录'),
-        content: const Text('确定要删除这条行程记录吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '删除记录',
+      content: '确定要删除这条行程记录吗？',
+      confirmText: '删除',
+      destructive: true,
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await TrackRecord.delete(id);
       _load();
     }

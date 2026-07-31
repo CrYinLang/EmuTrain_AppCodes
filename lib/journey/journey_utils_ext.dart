@@ -411,9 +411,7 @@ extension JourneyUtilsExt on _AddJourneyPageState {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+    showSnack(context, message);
   }
 
   void _clearResults() {
