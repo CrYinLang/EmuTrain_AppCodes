@@ -1,6 +1,9 @@
 """动车组搜索 API"""
 
 from datetime import datetime
+from typing import Literal
+from urllib.parse import quote
+
 from fastapi import APIRouter, HTTPException, Query
 import httpx
 
@@ -12,6 +15,7 @@ from search import (
     filter_by_car_type,
     filter_by_depot,
 )
+from validation import EMU_NO_PATTERN, KEYWORD_MAX_LENGTH, upstream_error
 
 router = APIRouter(prefix="/api/emu", tags=["emu"])
 
@@ -37,8 +41,8 @@ def _format_result(r: dict) -> dict:
 
 @router.get("/search")
 async def search_emu(
-    input: str = Query(..., min_length=1, description="搜索关键词"),
-    type: str = Query("trainId", description="搜索类型: trainId|bureau|carType|depot"),
+    input: str = Query(..., min_length=1, max_length=KEYWORD_MAX_LENGTH, description="搜索关键词"),
+    type: Literal["trainId", "bureau", "carType", "depot"] = Query("trainId", description="搜索类型"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ):
@@ -57,10 +61,8 @@ async def search_emu(
         matched = filter_by_bureau(train_data, input)
     elif type == "carType":
         matched = filter_by_car_type(train_data, input)
-    elif type == "depot":
-        matched = filter_by_depot(train_data, input)
     else:
-        raise HTTPException(400, f"未知搜索类型: {type}")
+        matched = filter_by_depot(train_data, input)
 
     total = len(matched)
     total_pages = (total + page_size - 1) // page_size
@@ -96,8 +98,8 @@ async def get_types():
 
 @router.get("/route")
 async def get_emu_route(
-    emu_no: str = Query(..., description="车组号"),
-    source: str = Query("railRe", description="数据源: railRe|moeFactory|railGo"),
+    emu_no: str = Query(..., pattern=EMU_NO_PATTERN, description="车组号"),
+    source: Literal["railRe", "moeFactory", "railGo"] = Query("railRe", description="数据源"),
 ):
     """查询车组当前担当交路"""
     try:
@@ -119,9 +121,9 @@ async def get_emu_route(
             return {"route": None}
 
         elif source == "railGo":
-            url = f"https://emu.data.railgo.zenglingkun.cn/emu/{emu_no}"
+            url = f"https://emu.data.railgo.zenglingkun.cn/emu/{quote(emu_no, safe='')}"
         else:
-            url = f"https://api.rail.re/emu/{emu_no}"
+            url = f"https://api.rail.re/emu/{quote(emu_no, safe='')}"
 
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.get(url)
@@ -135,4 +137,4 @@ async def get_emu_route(
                         return {"route": f"正在担当: {date}\n本务车次: {train_no}"}
         return {"route": None}
     except Exception as e:
-        raise HTTPException(502, f"数据源请求失败: {e}")
+        raise upstream_error(f"emu/route source={source}", e)

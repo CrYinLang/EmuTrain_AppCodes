@@ -10,18 +10,25 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+import config
 import data_loader
 from routes import emu, train, station, coach, loco
 
 
-app = FastAPI(title="EmuTrain API", version="1.0.0")
+app = FastAPI(
+    title="EmuTrain API",
+    version="1.0.0",
+    docs_url=None if config.PRODUCTION else "/docs",
+    redoc_url=None if config.PRODUCTION else "/redoc",
+    openapi_url=None if config.PRODUCTION else "/openapi.json",
+)
 
-# CORS
+# CORS - 只允许显式配置的来源
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.allowed_origins(),
+    allow_methods=["GET"],
+    allow_headers=["Content-Type"],
 )
 
 # 路由
@@ -44,15 +51,9 @@ async def startup():
 
 @app.get("/api/health")
 async def health():
-    return {
-        "status": "ok",
-        "trains": len(data_loader.train_data),
-        "stations": len(data_loader.station_data),
-        "coaches": len(data_loader.coach_data),
-        "locos": len(data_loader.loco_data),
-    }
+    return {"status": "ok" if data_loader.train_data else "loading"}
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8001)
+    uvicorn.run("main:app", host=config.HOST, port=config.PORT)

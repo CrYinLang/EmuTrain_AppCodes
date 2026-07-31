@@ -55,8 +55,10 @@ extension JourneySearchExt on _AddJourneyPageState {
   }
 
   Future<List<dynamic>> _searchTrainRailRe(String trainNumber) async {
-    final url = Uri.parse(
-      'https://rail.re/api/train/${trainNumber.toUpperCase()}?date=${_formattedDate}',
+    final url = Uri.https(
+      'rail.re',
+      '/api/train/${trainNumber.toUpperCase()}',
+      {'date': _formattedDate},
     );
     final response = await http.get(url);
     if (response.statusCode == 200) {
@@ -69,9 +71,11 @@ extension JourneySearchExt on _AddJourneyPageState {
   }
 
   Future<List<dynamic>> _searchTrain12306(String trainNumber) async {
-    final url =
-        'https://search.12306.cn/search/v1/train/search?keyword=$trainNumber&date=$_formattedDate';
-    final response = await http.get(Uri.parse(url));
+    final url = Uri.https('search.12306.cn', '/search/v1/train/search', {
+      'keyword': trainNumber,
+      'date': _formattedDate,
+    });
+    final response = await http.get(url);
     if (response.statusCode != 200) return [];
 
     Map<String, dynamic> data;
@@ -149,9 +153,9 @@ extension JourneySearchExt on _AddJourneyPageState {
   }
 
   Future<List<dynamic>> _searchStationRailRe() async {
-    final url = Uri.parse(
-      'https://rail.re/api/station/$_fromCode/$_toCode?date=$_formattedDate',
-    );
+    final url = Uri.https('rail.re', '/api/station/$_fromCode/$_toCode', {
+      'date': _formattedDate,
+    });
     final response = await http.get(url);
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -173,13 +177,19 @@ extension JourneySearchExt on _AddJourneyPageState {
     };
 
     // 优先用 query，失败再 fallback 到 queryG
+    final ticketParams = {
+      'leftTicketDTO.train_date': stationDay,
+      'leftTicketDTO.from_station': _fromCode,
+      'leftTicketDTO.to_station': _toCode,
+      'purpose_codes': 'ADULT',
+    };
     var results = await _tryTicketQuery(
-      'https://kyfw.12306.cn/otn/leftTicket/query?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
+      Uri.https('kyfw.12306.cn', '/otn/leftTicket/query', ticketParams),
       headers,
     );
     if (results.isEmpty) {
       results = await _tryTicketQuery(
-        'https://kyfw.12306.cn/otn/leftTicket/queryG?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
+        Uri.https('kyfw.12306.cn', '/otn/leftTicket/queryG', ticketParams),
         headers,
       );
     }
@@ -187,17 +197,25 @@ extension JourneySearchExt on _AddJourneyPageState {
   }
 
   Future<List<dynamic>> _tryTicketQuery(
-    String ticketUrl,
+    Uri ticketUrl,
     Map<String, String> headers,
   ) async {
     final stationDay =
         '${_formattedDate.substring(0, 4)}-${_formattedDate.substring(4, 6)}-${_formattedDate.substring(6, 8)}';
-    final priceUrl =
-        'https://kyfw.12306.cn/otn/leftTicketPrice/queryAllPublicPrice?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT';
+    final priceUrl = Uri.https(
+      'kyfw.12306.cn',
+      '/otn/leftTicketPrice/queryAllPublicPrice',
+      {
+        'leftTicketDTO.train_date': stationDay,
+        'leftTicketDTO.from_station': _fromCode,
+        'leftTicketDTO.to_station': _toCode,
+        'purpose_codes': 'ADULT',
+      },
+    );
 
     final responses = await Future.wait([
-      http.get(Uri.parse(ticketUrl), headers: headers),
-      http.get(Uri.parse(priceUrl), headers: headers),
+      http.get(ticketUrl, headers: headers),
+      http.get(priceUrl, headers: headers),
     ]);
     final ticketResponse = responses[0];
     final priceResponse = responses[1];
