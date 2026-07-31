@@ -59,11 +59,12 @@ extension JourneySearchExt on _AddJourneyPageState {
       'https://rail.re/api/train/${trainNumber.toUpperCase()}?date=${_formattedDate}',
     );
     final response = await http.get(url);
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      if (data is List && data.isNotEmpty) {
-        return data;
-      }
+    if (response.statusCode != 200) {
+      throw Exception('rail.re 请求失败：HTTP ${response.statusCode}');
+    }
+    final data = json.decode(response.body);
+    if (data is List && data.isNotEmpty) {
+      return data;
     }
     return [];
   }
@@ -72,20 +73,20 @@ extension JourneySearchExt on _AddJourneyPageState {
     final url =
         'https://search.12306.cn/search/v1/train/search?keyword=$trainNumber&date=$_formattedDate';
     final response = await http.get(Uri.parse(url));
-    if (response.statusCode != 200) return [];
+    if (response.statusCode != 200) {
+      throw Exception('12306 请求失败：HTTP ${response.statusCode}');
+    }
 
     Map<String, dynamic> data;
     try {
       data = json.decode(response.body);
-    } catch (_) {
-      return [];
+    } catch (e) {
+      throw Exception('12306 返回了无法解析的内容：$e');
     }
 
     if (data['status'] == true) {
       final allResults = data['data'] ?? [];
-      return allResults.length > 15
-          ? allResults.sublist(0, 15)
-          : allResults;
+      return allResults.length > 15 ? allResults.sublist(0, 15) : allResults;
     }
     return [];
   }
@@ -153,11 +154,12 @@ extension JourneySearchExt on _AddJourneyPageState {
       'https://rail.re/api/station/$_fromCode/$_toCode?date=$_formattedDate',
     );
     final response = await http.get(url);
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      if (data is List && data.isNotEmpty) {
-        return data;
-      }
+    if (response.statusCode != 200) {
+      throw Exception('rail.re 请求失败：HTTP ${response.statusCode}');
+    }
+    final data = json.decode(response.body);
+    if (data is List && data.isNotEmpty) {
+      return data;
     }
     return [];
   }
@@ -172,16 +174,34 @@ extension JourneySearchExt on _AddJourneyPageState {
       'Referer': 'https://kyfw.12306.cn/otn/leftTicket/init',
     };
 
-    // 优先用 query，失败再 fallback 到 queryG
-    var results = await _tryTicketQuery(
-      'https://kyfw.12306.cn/otn/leftTicket/query?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
-      headers,
-    );
-    if (results.isEmpty) {
+    // 优先用 query，失败再 fallback 到 queryG；
+    // 两个接口都失败时把首个错误抛给调用方，避免显示成“查询无结果”
+    Object? firstError;
+    List<dynamic> results = [];
+    try {
       results = await _tryTicketQuery(
-        'https://kyfw.12306.cn/otn/leftTicket/queryG?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
+        'https://kyfw.12306.cn/otn/leftTicket/query?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
         headers,
       );
+    } catch (e) {
+      firstError = e;
+      logError(from: 'journey/_searchStation12306(query)', error: e.toString());
+    }
+
+    if (results.isEmpty) {
+      try {
+        results = await _tryTicketQuery(
+          'https://kyfw.12306.cn/otn/leftTicket/queryG?leftTicketDTO.train_date=$stationDay&leftTicketDTO.from_station=$_fromCode&leftTicketDTO.to_station=$_toCode&purpose_codes=ADULT',
+          headers,
+        );
+      } catch (e) {
+        logError(
+          from: 'journey/_searchStation12306(queryG)',
+          error: e.toString(),
+        );
+        throw firstError ?? e;
+      }
+      if (results.isEmpty && firstError != null) throw firstError;
     }
     return results;
   }
@@ -202,14 +222,16 @@ extension JourneySearchExt on _AddJourneyPageState {
     final ticketResponse = responses[0];
     final priceResponse = responses[1];
 
-    if (ticketResponse.statusCode != 200) return [];
+    if (ticketResponse.statusCode != 200) {
+      throw Exception('12306 余票查询失败：HTTP ${ticketResponse.statusCode}');
+    }
 
     // 确保返回的是合法 JSON 而不是 HTML 错误页面
     Map<String, dynamic> data;
     try {
       data = json.decode(ticketResponse.body);
-    } catch (_) {
-      return [];
+    } catch (e) {
+      throw Exception('12306 余票查询返回了无法解析的内容：$e');
     }
 
     if (data['httpstatus'] != 200 || data['data'] == null) return [];
@@ -226,7 +248,10 @@ extension JourneySearchExt on _AddJourneyPageState {
         if (priceData['data'] != null) {
           priceMap = priceData['data'];
         }
-      } catch (_) {}
+      } catch (e) {
+        // 票价缺失不影响车次列表，降级为仅记录
+        logError(from: 'journey/_tryTicketQuery(price)', error: e.toString());
+      }
     }
 
     return result.map((item) {
@@ -346,9 +371,13 @@ extension JourneySearchExt on _AddJourneyPageState {
           )
           .timeout(const Duration(seconds: 10));
 
-      if (resp1.statusCode != 200) return;
+      if (resp1.statusCode != 200) {
+        throw Exception('sharyou 车次查询失败：HTTP ${resp1.statusCode}');
+      }
       final data1 = json.decode(resp1.body);
-      if (data1['code'] != 200) return;
+      if (data1['code'] != 200) {
+        throw Exception('sharyou 车次查询失败：code=${data1['code']}');
+      }
 
       final List<dynamic> trainList = data1['data']['data'] ?? [];
       if (trainList.isEmpty) return;
@@ -363,9 +392,13 @@ extension JourneySearchExt on _AddJourneyPageState {
           )
           .timeout(const Duration(seconds: 10));
 
-      if (resp2.statusCode != 200) return;
+      if (resp2.statusCode != 200) {
+        throw Exception('sharyou 车次详情查询失败：HTTP ${resp2.statusCode}');
+      }
       final data2 = json.decode(resp2.body);
-      if (data2['code'] != 200) return;
+      if (data2['code'] != 200) {
+        throw Exception('sharyou 车次详情查询失败：code=${data2['code']}');
+      }
 
       final routing = data2['data']['routing'] as Map<String, dynamic>? ?? {};
       if (mounted) {

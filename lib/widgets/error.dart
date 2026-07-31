@@ -92,16 +92,30 @@ class ErrorLogStore {
       if (raw.trim().isEmpty) return;
 
       final List<dynamic> list = jsonDecode(raw);
+      final parsed = <ErrorLog>[];
+      var skipped = 0;
+      for (final e in list) {
+        try {
+          parsed.add(ErrorLog.fromJson(e as Map<String, dynamic>));
+        } catch (_) {
+          skipped++;
+        }
+      }
+      if (skipped > 0) {
+        debugPrint('ErrorLogStore.loadIfNeeded 跳过 $skipped 条无法解析的日志');
+      }
       logs
         ..clear()
-        ..addAll(list.map((e) => ErrorLog.fromJson(e as Map<String, dynamic>)));
+        ..addAll(parsed);
     } catch (e) {
-      logError(from: 'error/loadIfNeeded', error: e.toString());
-      debugPrint('日志文件损坏: $e');
+      // 不能在此处调用 logError：写日志本身会再次触发存储逻辑，可能导致递归
+      debugPrint('ErrorLogStore.loadIfNeeded 失败（日志文件可能损坏）: $e');
       try {
         final f = await _file;
         if (await f.exists()) await f.copy('${f.path}.bak');
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('ErrorLogStore 备份损坏日志文件失败: $e');
+      }
     }
   }
 
@@ -120,7 +134,7 @@ class ErrorLogStore {
       final jsonStr = jsonEncode(logs.map((e) => e.toJson()).toList());
       await f.writeAsString(jsonStr, flush: true);
     } catch (e) {
-      logError(from: 'error/_save', error: e.toString());
+      // 同样不能调用 logError：失败会再次排定一次保存，形成无限重试
       debugPrint('ErrorLogStore._save 失败: $e');
     }
   }
