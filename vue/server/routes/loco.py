@@ -1,16 +1,19 @@
 """机车查询 API"""
 
-from fastapi import APIRouter, HTTPException, Query
+from typing import Literal
+
+from fastapi import APIRouter, Query
 import data_loader
 from search import filter_by_loco_depot
+from validation import KEYWORD_MAX_LENGTH
 
 router = APIRouter(prefix="/api/loco", tags=["loco"])
 
 
 @router.get("/search")
 async def search_loco(
-    input: str = Query(..., min_length=1, description="车号或配属段"),
-    type: str = Query("number", description="搜索类型: number|depot"),
+    input: str = Query(..., min_length=1, max_length=KEYWORD_MAX_LENGTH, description="车号或配属段"),
+    type: Literal["number", "depot"] = Query("number", description="搜索类型"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ):
@@ -20,10 +23,8 @@ async def search_loco(
     loco_data = data_loader.loco_data
     if type == "number":
         matched = [r for r in loco_data if kw in (r.get("车组号") or "")]
-    elif type == "depot":
-        matched = filter_by_loco_depot(loco_data, kw)
     else:
-        raise HTTPException(400, f"未知搜索类型: {type}")
+        matched = filter_by_loco_depot(loco_data, kw)
 
     total = len(matched)
     total_pages = (total + page_size - 1) // page_size if total else 0

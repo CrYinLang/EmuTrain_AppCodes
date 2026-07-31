@@ -47,10 +47,22 @@ pip install fastapi uvicorn httpx
 
 # 启动（生产环境去掉 reload）
 cd vue/server
-uvicorn main:app --host 0.0.0.0 --port 8000
+EMUTRAIN_ENV=production \
+EMUTRAIN_ALLOWED_ORIGINS=https://your-domain.com \
+uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 后端启动时自动加载 `assets/` 目录下的 JSON 数据文件。
+
+**环境变量**
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `EMUTRAIN_ENV` | `development` | 设为 `production` 时关闭 `/docs`、`/redoc`、`/openapi.json` |
+| `EMUTRAIN_ALLOWED_ORIGINS` | 开发环境为本地地址，生产环境为空 | 允许的跨域来源，逗号分隔 |
+| `EMUTRAIN_HOST` / `EMUTRAIN_PORT` | `127.0.0.1` / `8001` | `python main.py` 直启时的监听地址 |
+
+后端本身无身份验证，请只绑定回环地址并通过 Nginx 对外暴露（建议在 Nginx 层加限流）。
 
 ### 2. 前端部署
 
@@ -90,7 +102,7 @@ server {
 
 | 接口 | 方法 | 说明 |
 |---|---|---|
-| `/api/health` | GET | 健康检查，返回数据统计 |
+| `/api/health` | GET | 健康检查 |
 | `/api/emu/search?input=3001&type=trainId` | GET | 车组搜索（本地数据） |
 | `/api/emu/bureaus` | GET | 获取所有路局名称 |
 | `/api/emu/depots` | GET | 获取所有动车所名称 |
@@ -115,6 +127,6 @@ server {
 
 1. **数据文件编码**: JSON 文件必须是 UTF-8 编码
 2. **图标文件**: `assets/icon/train/` 和 `assets/icon/bureau/` 目录必须保留
-3. **CORS**: 后端已配置允许所有来源，生产环境建议限制
+3. **CORS**: 默认只允许 `EMUTRAIN_ALLOWED_ORIGINS` 中显式配置的来源
 4. **12306 接口**: 部分接口需要完整 Cookie，小站可能查不到数据
 5. **车站大屏**: 使用 moefactory 接口，凌晨时段数据较少

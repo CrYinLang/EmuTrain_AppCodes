@@ -1,16 +1,22 @@
 """车站相关 API"""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 import httpx
 
 import data_loader
+from validation import (
+    DATE_PATTERN,
+    KEYWORD_MAX_LENGTH,
+    STATION_CODE_PATTERN,
+    upstream_error,
+)
 
 router = APIRouter(prefix="/api/station", tags=["station"])
 
 
 @router.get("/search")
 async def search_station(
-    keyword: str = Query(..., min_length=1, description="站名/拼音/编码"),
+    keyword: str = Query(..., min_length=1, max_length=KEYWORD_MAX_LENGTH, description="站名/拼音/编码"),
     limit: int = Query(20, ge=1, le=100),
 ):
     """车站搜索（本地数据，支持中文名/拼音/编码）"""
@@ -42,10 +48,10 @@ async def search_station(
 
 @router.get("/screen")
 async def station_screen(
-    stationCode: str = Query(..., description="车站编码"),
-    stationName: str = Query("", description="车站名称"),
-    date: str = Query(..., description="日期 yyyy-MM-dd"),
-    direction: int = Query(0, description="0=全部 1=出发 2=到达"),
+    stationCode: str = Query(..., pattern=STATION_CODE_PATTERN, description="车站编码"),
+    stationName: str = Query("", max_length=KEYWORD_MAX_LENGTH, description="车站名称"),
+    date: str = Query(..., pattern=DATE_PATTERN, description="日期 yyyy-MM-dd"),
+    direction: int = Query(0, ge=0, le=2, description="0=全部 1=出发 2=到达"),
     page: int = Query(1, ge=1),
     page_size: int = Query(40, ge=1, le=100),
 ):
@@ -97,7 +103,7 @@ async def station_screen(
             "totalPages": total_pages,
         }
     except Exception as e:
-        raise HTTPException(502, f"查询失败: {e}")
+        raise upstream_error("station/screen", e)
 
 
 @router.get("/list")

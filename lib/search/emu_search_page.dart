@@ -311,10 +311,12 @@ const _defaultHeaders = {'User-Agent': 'Mozilla/5.0'};
 Future<String?> fetchStationInfo(String trainCode) async {
   try {
     final date = formattedToday();
-    final url =
-        'https://search.12306.cn/search/v1/train/search?keyword=$trainCode&date=$date';
+    final url = Uri.https('search.12306.cn', '/search/v1/train/search', {
+      'keyword': trainCode,
+      'date': date,
+    });
     final response = await http
-        .get(Uri.parse(url), headers: _defaultHeaders)
+        .get(url, headers: _defaultHeaders)
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) return null;
@@ -344,24 +346,32 @@ Future<String?> fetchStationInfo(String trainCode) async {
 
 /// 通过车次查询 emu_no（rail.re 数据源）
 Future<http.Response?> fetchTrainByRailRe(String fullCode) => http.get(
-  Uri.parse('https://api.rail.re/train/${fullCode.toUpperCase()}'),
+  Uri.https('api.rail.re', '/train/${fullCode.toUpperCase()}'),
   headers: _defaultHeaders,
 );
 
 /// 通过车次查询 emu_no（railGo 数据源）
 Future<http.Response?> fetchTrainByRailGo(String fullCode) => http.get(
-  Uri.parse(
-    'https://emu.data.railgo.zenglingkun.cn/train/${fullCode.toUpperCase()}',
+  Uri.https(
+    'emu.data.railgo.zenglingkun.cn',
+    '/train/${fullCode.toUpperCase()}',
   ),
   headers: _defaultHeaders,
 );
 
 /// 通过车次查询 emu_no（12306 数据源），返回已格式化为 rail.re 格式的 Response
 Future<http.Response?> fetchTrainBy12306(String fullCode) async {
-  final url =
-      'https://mobile.12306.cn/wxxcx/openplatform-inner/miniprogram/wifiapps/appFrontEnd/v2/lounge/open-smooth-common/trainStyleBatch/getCarDetail'
-      '?carCode=&trainCode=${fullCode.toUpperCase()}&runningDay=0&reqType=form';
-  final resp = await http.get(Uri.parse(url), headers: _defaultHeaders);
+  final url = Uri.https(
+    'mobile.12306.cn',
+    '/wxxcx/openplatform-inner/miniprogram/wifiapps/appFrontEnd/v2/lounge/open-smooth-common/trainStyleBatch/getCarDetail',
+    {
+      'carCode': '',
+      'trainCode': fullCode.toUpperCase(),
+      'runningDay': '0',
+      'reqType': 'form',
+    },
+  );
+  final resp = await http.get(url, headers: _defaultHeaders);
   if (resp.statusCode != 200) return null;
 
   final data = json.decode(resp.body) as Map<String, dynamic>;
@@ -416,7 +426,7 @@ Future<String?> fetchRouteByRailGo(String emuNo) async {
   try {
     final resp = await http
         .get(
-          Uri.parse('https://emu.data.railgo.zenglingkun.cn/emu/$emuNo'),
+          Uri.https('emu.data.railgo.zenglingkun.cn', '/emu/$emuNo'),
           headers: _defaultHeaders,
         )
         .timeout(const Duration(seconds: 10));
@@ -442,7 +452,7 @@ Future<String?> fetchRouteByRailRe(String emuNo) async {
   try {
     final resp = await http
         .get(
-          Uri.parse('https://api.rail.re/emu/$emuNo'),
+          Uri.https('api.rail.re', '/emu/$emuNo'),
           headers: _defaultHeaders,
         )
         .timeout(const Duration(seconds: 10));

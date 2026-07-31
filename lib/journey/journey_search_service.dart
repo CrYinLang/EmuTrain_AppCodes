@@ -108,7 +108,7 @@ class JourneySearchService {
     required String date,
   }) async {
     try {
-      final url = Uri.parse('https://sharyou.api.rail.re/train/$trainCode');
+      final url = Uri.https('sharyou.api.rail.re', '/train/$trainCode');
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
