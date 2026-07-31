@@ -249,20 +249,13 @@ class _RouteStorePageState extends State<RouteStorePage> {
           _installedIds.add(item.id);
           _installing.remove(item.id);
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('「${model.name}」已安装'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        showSnack(context, '「${model.name}」已安装');
       }
     } catch (e) {
       logError(from: 'route_store_page/unknown', error: e.toString());
       if (mounted) {
         setState(() => _installing.remove(item.id));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('安装失败：$e'), backgroundColor: Colors.red),
-        );
+        showErrorSnack(context, '安装失败：$e');
       }
     }
   }
@@ -391,19 +384,12 @@ class _RouteStorePageState extends State<RouteStorePage> {
     setState(() => _checked.clear());
 
     if (errors.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已安装 ${toInstall.length} 条线路'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      showSnack(context, '已安装 ${toInstall.length} 条线路');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('部分安装失败：\n${errors.join('\n')}'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 4),
-        ),
+      showErrorSnack(
+        context,
+        '部分安装失败：\n${errors.join('\n')}',
+        duration: const Duration(seconds: 4),
       );
     }
   }

@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config/functions.dart';
+
 /// 路路通导入对话框
 class LutongImportDialog extends StatefulWidget {
   final Function(String parsedText) onImport;
@@ -297,9 +299,7 @@ class _MileageEditorDialogState extends State<MileageEditorDialog> {
     } else {
       final mileage = double.tryParse(text);
       if (mileage == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('请输入有效的数字')),
-        );
+        showSnack(context, '请输入有效的数字');
       } else {
         Navigator.pop(context, mileage);
       }

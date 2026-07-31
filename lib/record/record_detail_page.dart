@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'dart:io';
 
+import '../config/functions.dart';
 import '../models/record_model.dart';
 import '../providers/record_provider.dart';
 import '../gps/gps.dart';
@@ -416,14 +417,14 @@ class __RecordDetailContentState extends State<_RecordDetailContent>
     final allTracks = await TrackRecord.loadAllMeta();
     if (allTracks.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有可用的测速记录，请先进行测速')));
+        showSnack(context, '没有可用的测速记录，请先进行测速');
       }
       return;
     }
     final available = allTracks.where((t) => !record.speedRecordIds.contains(t.id)).toList();
     if (available.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('所有测速记录都已关联')));
+        showSnack(context, '所有测速记录都已关联');
       }
       return;
     }
@@ -460,7 +461,7 @@ class __RecordDetailContentState extends State<_RecordDetailContent>
     );
     if (selected != null && context.mounted) {
       context.read<RecordProvider>().addSpeedRecordToRecord(record.id, selected);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已关联测速记录')));
+      showSnack(context, '已关联测速记录');
     }
   }
 
@@ -472,7 +473,7 @@ class __RecordDetailContentState extends State<_RecordDetailContent>
       for (final img in images) {
         provider.addImageToRecord(record.id, img.path);
       }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已添加 ${images.length} 张图片')));
+      showSnack(context, '已添加 ${images.length} 张图片');
     }
   }
 }
@@ -569,32 +570,26 @@ class _ImageViewerState extends State<_ImageViewer> {
     super.dispose();
   }
 
-  void _deleteCurrent() {
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('删除图片'),
-      content: const Text('确定要删除这张图片吗？'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pop(ctx);
-            widget.onDelete(_currentIndex);
-            if (widget.imagePaths.length <= 1) {
-              Navigator.pop(context);
-            } else {
-              setState(() {
-                if (_currentIndex >= widget.imagePaths.length - 1) {
-                  _currentIndex = widget.imagePaths.length - 2;
-                  _pageCtrl.jumpToPage(_currentIndex);
-                }
-              });
-            }
-          },
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.red[300]),
-          child: const Text('删除'),
-        ),
-      ],
-    ));
+  Future<void> _deleteCurrent() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '删除图片',
+      content: '确定要删除这张图片吗？',
+      confirmText: '删除',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    widget.onDelete(_currentIndex);
+    if (widget.imagePaths.length <= 1) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        if (_currentIndex >= widget.imagePaths.length - 1) {
+          _currentIndex = widget.imagePaths.length - 2;
+          _pageCtrl.jumpToPage(_currentIndex);
+        }
+      });
+    }
   }
 
   @override

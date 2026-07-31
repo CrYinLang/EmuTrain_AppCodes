@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/functions.dart';
 import '../config/station_selector.dart';
 import '../journey/journey.dart';
 import '../widgets/error.dart';
@@ -189,9 +190,7 @@ class _StationScreenState extends State<StationScreen> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    showSnack(context, message);
   }
 
   // 构建车次信息卡片

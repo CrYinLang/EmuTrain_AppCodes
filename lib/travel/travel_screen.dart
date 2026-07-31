@@ -7,6 +7,7 @@ import '../models/journey_model.dart';
 import '../models/record_model.dart';
 import '../providers/journey_provider.dart';
 import '../providers/record_provider.dart';
+import '../config/functions.dart';
 import '../journey/journey.dart';
 import '../journey/journey_detail_page.dart';
 
@@ -57,11 +58,10 @@ class _TravelScreenState extends State<TravelScreen> {
         }
       }
       if (transferred > 0 && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('已将 $transferred 个过期行程自动移交给旅途记录'),
-            duration: const Duration(seconds: 3),
-          ),
+        showSnack(
+          context,
+          '已将 $transferred 个过期行程自动移交给旅途记录',
+          duration: const Duration(seconds: 3),
         );
       }
     }
@@ -85,37 +85,20 @@ class _TravelScreenState extends State<TravelScreen> {
             builder: (context, provider, child) {
               if (provider.journeys.isEmpty) return const SizedBox();
               return PopupMenuButton<String>(
-                onSelected: (value) {
+                onSelected: (value) async {
                   if (value == 'sort') {
                     // 改为调用时间排序方法
                     provider.sortByDateTime();
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('已按出发时间排序')));
+                    showSnack(context, '已按出发时间排序');
                   } else if (value == 'clear') {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('确认清空'),
-                        content: const Text('确定要清空所有行程吗？'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('取消'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              provider.clearAll();
-                              Navigator.pop(context);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red[300],
-                            ),
-                            child: const Text('清空'),
-                          ),
-                        ],
-                      ),
+                    final confirmed = await showConfirmDialog(
+                      context,
+                      title: '确认清空',
+                      content: '确定要清空所有行程吗？',
+                      confirmText: '清空',
+                      destructive: true,
                     );
+                    if (confirmed) provider.clearAll();
                   }
                 },
                 itemBuilder: (context) => [
@@ -433,30 +416,15 @@ class _JourneyCardState extends State<JourneyCard> {
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
                     color: Colors.red,
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('确认删除'),
-                          content: Text('确定要删除 ${journey.trainCode} 次列车吗？'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('取消'),
-                            ),
-                            ElevatedButton(
-                              onPressed: () {
-                                widget.onDelete();
-                                Navigator.pop(context);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red[300],
-                              ),
-                              child: const Text('删除'),
-                            ),
-                          ],
-                        ),
+                    onPressed: () async {
+                      final confirmed = await showConfirmDialog(
+                        context,
+                        title: '确认删除',
+                        content: '确定要删除 ${journey.trainCode} 次列车吗？',
+                        confirmText: '删除',
+                        destructive: true,
                       );
+                      if (confirmed) widget.onDelete();
                     },
                   ),
                 ],

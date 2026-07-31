@@ -158,7 +158,13 @@ class _SilentTask {
 
 /// ================= 对外调用入口 =================
 class UpdateUI {
-  static Future<void> showAppUpdateFlow(BuildContext context) async {
+  /// 通用更新流程：显示「检查中」弹窗，拉取版本信息后关闭并展示结果弹窗。
+  ///
+  /// [resultBuilder] 根据版本信息构建对应数据类型的结果弹窗。
+  static Future<void> _showUpdateResultFlow(
+    BuildContext context,
+    Widget Function(Map<String, dynamic>? versionInfo) resultBuilder,
+  ) async {
     if (isWeb) return; // Web 平台禁用更新
     showDialog(
       context: context,
@@ -172,71 +178,33 @@ class UpdateUI {
 
     if (!context.mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (_) => AppUpdateResultDialog(versionInfo: versionInfo),
-    );
+    showDialog(context: context, builder: (_) => resultBuilder(versionInfo));
   }
 
-  static Future<void> showStationUpdateFlow(BuildContext context) async {
-    if (isWeb) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const _CheckingDialog(),
-    );
+  static Future<void> showAppUpdateFlow(BuildContext context) =>
+      _showUpdateResultFlow(
+        context,
+        (versionInfo) => AppUpdateResultDialog(versionInfo: versionInfo),
+      );
 
-    final versionInfo = await UpdateService.checkForUpdate(forceRefresh: true);
+  static Future<void> showStationUpdateFlow(BuildContext context) =>
+      _showUpdateResultFlow(
+        context,
+        (versionInfo) => StationUpdateResultDialog(versionInfo: versionInfo),
+      );
 
-    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  static Future<void> showTrainUpdateFlow(BuildContext context) =>
+      _showUpdateResultFlow(
+        context,
+        (versionInfo) => TrainUpdateResultDialog(versionInfo: versionInfo),
+      );
 
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (_) => StationUpdateResultDialog(versionInfo: versionInfo),
-    );
-  }
-
-  static Future<void> showTrainUpdateFlow(BuildContext context) async {
-    if (isWeb) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const _CheckingDialog(),
-    );
-
-    final versionInfo = await UpdateService.checkForUpdate(forceRefresh: true);
-
-    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (_) => TrainUpdateResultDialog(versionInfo: versionInfo),
-    );
-  }
-
-  static Future<void> showCoachTrainUpdateFlow(BuildContext context) async {
-    if (isWeb) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const _CheckingDialog(),
-    );
-
-    final versionInfo = await UpdateService.checkForUpdate(forceRefresh: true);
-
-    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (_) => CoachTrainUpdateResultDialog(versionInfo: versionInfo),
-    );
-  }
+  static Future<void> showCoachTrainUpdateFlow(BuildContext context) =>
+      _showUpdateResultFlow(
+        context,
+        (versionInfo) =>
+            CoachTrainUpdateResultDialog(versionInfo: versionInfo),
+      );
 
   /// 一键更新所有数据（带进度弹窗，供用户手动触发）
   static Future<void> showUpdateAllDataFlow(BuildContext context) async {
@@ -253,12 +221,7 @@ class UpdateUI {
     if (!context.mounted) return;
 
     if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('检查更新失败，请检查网络连接'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showErrorSnack(context, '检查更新失败，请检查网络连接');
       return;
     }
 
@@ -266,48 +229,25 @@ class UpdateUI {
     final failed = result.failed;
 
     if (updated.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已更新：${updated.join('、')}'),
-          backgroundColor: Colors.green,
-        ),
-      );
+      showSuccessSnack(context, '已更新：${updated.join('、')}');
     }
     if (failed.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('以下数据更新失败，请稍后重试：${failed.join('、')}'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 5),
-        ),
+      showErrorSnack(
+        context,
+        '以下数据更新失败，请稍后重试：${failed.join('、')}',
+        duration: const Duration(seconds: 5),
       );
     }
     if (updated.isEmpty && failed.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('所有数据已是最新版本')));
+      showSnack(context, '所有数据已是最新版本');
     }
   }
 
-  static Future<void> showLocoUpdateFlow(BuildContext context) async {
-    if (isWeb) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const _CheckingDialog(),
-    );
-
-    final versionInfo = await UpdateService.checkForUpdate(forceRefresh: true);
-
-    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (_) => LocoUpdateResultDialog(versionInfo: versionInfo),
-    );
-  }
+  static Future<void> showLocoUpdateFlow(BuildContext context) =>
+      _showUpdateResultFlow(
+        context,
+        (versionInfo) => LocoUpdateResultDialog(versionInfo: versionInfo),
+      );
 }
 
 /// ================= 检测中弹窗 =================
@@ -527,9 +467,7 @@ class _DataUpdateDialog extends StatelessWidget {
                                   ).pop();
                                   Navigator.pop(context);
 
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(successSnackBar)),
-                                  );
+                                  showSnack(context, successSnackBar);
                                 }
                               } else {
                                 throw Exception('下载失败: ${response.statusCode}');
@@ -548,12 +486,7 @@ class _DataUpdateDialog extends StatelessWidget {
                                   rootNavigator: true,
                                 ).pop();
 
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('更新失败: $e'),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
+                                showErrorSnack(context, '更新失败: $e');
                               }
                             }
                           },

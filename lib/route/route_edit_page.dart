@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/functions.dart';
 import '../config/icon_selector.dart';
 import '../config/station_selector.dart';
 import 'route_models.dart';
@@ -480,9 +481,7 @@ class _RoutePageState extends State<RoutePage> {
 
   void _showSnack(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
-    );
+    showSnack(context, msg);
   }
 
   // ── Build ────────────────────────────────────────────────────

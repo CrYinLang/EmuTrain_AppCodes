@@ -53,10 +53,77 @@ Future<void> toggleConfig(String key) async {
 
 // ========== 工具全局函数 ==========
 
-Future<void> showSnack(BuildContext context, String message) async {
+Future<void> showSnack(
+  BuildContext context,
+  String message, {
+  Color? backgroundColor,
+  Duration duration = const Duration(seconds: 2),
+}) async {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    SnackBar(
+      content: Text(message),
+      backgroundColor: backgroundColor,
+      duration: duration,
+    ),
   );
+}
+
+/// 成功提示（绿色背景）。
+Future<void> showSuccessSnack(
+  BuildContext context,
+  String message, {
+  Duration duration = const Duration(seconds: 2),
+}) => showSnack(
+  context,
+  message,
+  backgroundColor: Colors.green,
+  duration: duration,
+);
+
+/// 错误提示（红色背景）。
+Future<void> showErrorSnack(
+  BuildContext context,
+  String message, {
+  Duration duration = const Duration(seconds: 3),
+}) => showSnack(
+  context,
+  message,
+  backgroundColor: Colors.red,
+  duration: duration,
+);
+
+/// 通用确认对话框。返回 `true` 表示用户点击了确认按钮。
+///
+/// [destructive] 为 true 时确认按钮使用红色，用于删除/清空等危险操作。
+Future<bool> showConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String content,
+  String confirmText = '确定',
+  String cancelText = '取消',
+  bool destructive = false,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(content),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(cancelText),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: destructive
+              ? FilledButton.styleFrom(backgroundColor: Colors.red.shade400)
+              : null,
+          child: Text(confirmText),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
 }
 
 Future<void> launchSocialLink(BuildContext context, String url) async {
@@ -65,12 +132,7 @@ Future<void> launchSocialLink(BuildContext context, String url) async {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('正在打开链接...'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      showSnack(context, '正在打开链接...');
     } else {
       await logError(from: 'launchSocialLink', error: '无法打开链接: $url', level: 3);
       if (context.mounted) {
